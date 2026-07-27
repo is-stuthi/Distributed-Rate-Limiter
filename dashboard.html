@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Rate Limiter Dashboard</title>
+    <style>
+        body { font-family: sans-serif; background: #111; color: #eee; padding: 40px; }
+        h1 { text-align: center; }
+        .stats { display: flex; justify-content: center; gap: 60px; margin-bottom: 20px; }
+        .box { background: #1e1e1e; padding: 30px 50px; border-radius: 12px; text-align: center; }
+        .allowed { color: #4ade80; }
+        .blocked { color: #f87171; }
+        .number { font-size: 48px; font-weight: bold; }
+        .label { margin-top: 10px; font-size: 14px; color: #999; }
+
+        .bar-container { width: 500px; margin: 0 auto 40px; background: #1e1e1e; border-radius: 8px; overflow: hidden; height: 24px; display: flex; }
+        .bar-allowed { background: #4ade80; height: 100%; transition: width 0.3s; }
+        .bar-blocked { background: #f87171; height: 100%; transition: width 0.3s; }
+
+        .fire-btn { display: block; margin: 0 auto 40px; padding: 14px 30px; font-size: 16px; background: #6366f1; color: white; border: none; border-radius: 8px; cursor: pointer; }
+        .fire-btn:hover { background: #4f46e5; }
+
+        .panels { display: flex; justify-content: center; gap: 30px; }
+        table { border-collapse: collapse; background: #1e1e1e; border-radius: 8px; overflow: hidden; }
+        th, td { padding: 8px 16px; text-align: left; }
+        th { background: #2a2a2a; }
+        .status-allowed { color: #4ade80; }
+        .status-blocked { color: #f87171; }
+
+        .log { width: 320px; height: 260px; overflow-y: auto; background: #1e1e1e; border-radius: 8px; padding: 10px; font-size: 13px; }
+        .log div { padding: 4px 0; border-bottom: 1px solid #2a2a2a; }
+    </style>
+</head>
+<body>
+    <h1>Live Rate Limiter Dashboard</h1>
+
+    <div class="stats">
+        <div class="box">
+            <div class="number allowed" id="allowed">0</div>
+            <div class="label">ALLOWED</div>
+        </div>
+        <div class="box">
+            <div class="number blocked" id="blocked">0</div>
+            <div class="label">BLOCKED</div>
+        </div>
+    </div>
+
+    <div class="bar-container">
+        <div class="bar-allowed" id="bar-allowed" style="width:50%"></div>
+        <div class="bar-blocked" id="bar-blocked" style="width:50%"></div>
+    </div>
+
+    <button class="fire-btn" onclick="fireTraffic()">🔥 Fire Test Traffic (30 requests)</button>
+
+    <div class="panels">
+        <div>
+            <h3>Users</h3>
+            <table id="users-table">
+                <tr><th>User</th><th>Tokens Left</th><th>Last Status</th></tr>
+            </table>
+        </div>
+        <div>
+            <h3>Recent Activity</h3>
+            <div class="log" id="log"></div>
+        </div>
+    </div>
+
+    <script>
+        async function refresh() {
+            const statsRes = await fetch('/stats');
+            const stats = await statsRes.json();
+            document.getElementById('allowed').innerText = stats.allowed;
+            document.getElementById('blocked').innerText = stats.blocked;
+
+            const total = stats.allowed + stats.blocked || 1;
+            document.getElementById('bar-allowed').style.width = (stats.allowed / total * 100) + '%';
+            document.getElementById('bar-blocked').style.width = (stats.blocked / total * 100) + '%';
+
+            const usersRes = await fetch('/users');
+            const users = await usersRes.json();
+            const table = document.getElementById('users-table');
+            table.innerHTML = '<tr><th>User</th><th>Tokens Left</th><th>Last Status</th></tr>';
+            users.forEach(u => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${u.user_id}</td><td>${u.tokens_left}</td><td class="status-${u.last_status}">${u.last_status}</td>`;
+                table.appendChild(row);
+            });
+
+            const logRes = await fetch('/recent');
+            const log = await logRes.json();
+            const logDiv = document.getElementById('log');
+            logDiv.innerHTML = log.map(e =>
+                `<div><span class="status-${e.status}">${e.status.toUpperCase()}</span> — ${e.user}</div>`
+            ).join('');
+        }
+
+        async function fireTraffic() {
+            await fetch('/fire', { method: 'POST' });
+            refresh();
+        }
+
+        setInterval(refresh, 700);
+        refresh();
+    </script>
+</body>
+</html>
